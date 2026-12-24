@@ -2,6 +2,8 @@
 
 Step-by-step deployment: [TUTORIAL.md](TUTORIAL.md).
 
+![Architecture](docs/architecture.svg)
+
 Replaces the outdated Bronze-era ns-O-RAN tutorial stack
 (https://openrangym.com/tutorials/ns-o-ran) with the newest stable
 components that actually interoperate:

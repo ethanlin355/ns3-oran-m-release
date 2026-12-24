@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1100" height="760" viewBox="0 0 1100 760">
+<defs><marker id="arr" markerWidth="10" markerHeight="10" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6 Z" fill="#334155"/></marker></defs>
+<rect width="1100" height="760" fill="#ffffff"/>
+<text x="550.0" y="38" font-family="DejaVu Sans, sans-serif" font-size="22" font-weight="bold" text-anchor="middle" fill="#0f172a">ns3-oran-m-release architecture</text>
+<rect x="60" y="60" width="980" height="210" rx="10" fill="#eff6ff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="90" y="92" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="bold" text-anchor="start" fill="#1d4ed8">Ubuntu host (kernel SCTP)</text>
+<rect x="90" y="110" width="560" height="140" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="370" y="138" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="bold" text-anchor="middle" fill="#0f172a">ns3-mmWave v8.0 scenario</text>
+<text x="370" y="163" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="normal" text-anchor="middle" fill="#0f172a">1 LTE eNB + 1-4 mmWave gNBs (28 GHz, 100 MHz)</text>
+<text x="370" y="186" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="normal" text-anchor="middle" fill="#0f172a">McUEs, DL UDP traffic, PHY KPI hooks</text>
+<text x="370" y="214" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="normal" text-anchor="middle" fill="#0f172a">RSRP / RSRQ / SINR / CQI / bandwidth per UE</text>
+<text x="370" y="238" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="bold" text-anchor="middle" fill="#0f172a">E2 node (libe2node)</text>
+<rect x="700" y="110" width="310" height="140" rx="10" fill="#ffffff" stroke="#2563eb" stroke-width="1.5"/>
+<text x="855" y="138" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="bold" text-anchor="middle" fill="#0f172a">Local results</text>
+<text x="855" y="168" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="normal" text-anchor="middle" fill="#0f172a">results/kpi-scenario.csv</text>
+<text x="855" y="193" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="normal" text-anchor="middle" fill="#0f172a">results/scenario-zero-kpi.csv</text>
+<text x="855" y="222" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="normal" text-anchor="middle" fill="#0f172a">plot_scenario_zero.py -&gt; PNG</text>
+<line x1="650" y1="180" x2="700" y2="180" stroke="#334155" stroke-width="2" marker-end="url(#arr)"/>
+<line x1="370" y1="270" x2="370" y2="340" stroke="#334155" stroke-width="2" marker-end="url(#arr)"/>
+<text x="390" y="292" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="normal" text-anchor="start" fill="#0f172a">E2 Setup -&gt; RIC Subscription -&gt; RIC Indication (1/s)</text>
+<text x="390" y="316" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="normal" text-anchor="start" fill="#0f172a">SCTP :36421, PPID 70, E2AP v2 / E2SM-KPM v3 Style 5</text>
+<rect x="60" y="340" width="980" height="270" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
+<text x="90" y="372" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="bold" text-anchor="start" fill="#15803d">Docker bridge 10.0.2.0/24 - O-RAN SC m-release RIC (minimal subset)</text>
+<rect x="90" y="395" width="290" height="88" rx="10" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="235" y="425" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="bold" text-anchor="middle" fill="#0f172a">e2term</text>
+<text x="235" y="449" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="normal" text-anchor="middle" fill="#0f172a">10.0.2.10</text>
+<text x="235" y="471" font-family="DejaVu Sans, sans-serif" font-size="13" font-weight="normal" text-anchor="middle" fill="#0f172a">E2 termination</text>
+<rect x="410" y="395" width="290" height="88" rx="10" fill="#ffffff" stroke="#16a34a" stroke-width="1.5"/>
+<text x="555" y="425" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="bold" text-anchor="middle" fill="#0f172a">e2mgr</text>
+<text x="555" y="449" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="normal" text-anchor="middle" fill="#0f172a">10.0.2.11</text>
+<text x="555" y="471" font-family="DejaVu Sans, sans-serif" font-size="13" font-weight="normal" text-anchor="middle" fill="#0f172a">RAN inventory</text>
+<rect x="730" y="395" width="290" height="88" rx="10" fill="#ffffff" stroke="#16a34a" stroke-width="1.5"/>
+<text x="875" y="425" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="bold" text-anchor="middle" fill="#0f172a">dbaas</text>
+<text x="875" y="449" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="normal" text-anchor="middle" fill="#0f172a">10.0.2.12</text>
+<text x="875" y="471" font-family="DejaVu Sans, sans-serif" font-size="13" font-weight="normal" text-anchor="middle" fill="#0f172a">Redis / RNIB</text>
+<rect x="90" y="500" width="290" height="88" rx="10" fill="#ffffff" stroke="#16a34a" stroke-width="1.5"/>
+<text x="235" y="530" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="bold" text-anchor="middle" fill="#0f172a">submgr</text>
+<text x="235" y="554" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="normal" text-anchor="middle" fill="#0f172a">10.0.2.13</text>
+<text x="235" y="576" font-family="DejaVu Sans, sans-serif" font-size="13" font-weight="normal" text-anchor="middle" fill="#0f172a">subscriptions</text>
+<rect x="410" y="500" width="290" height="88" rx="10" fill="#ffffff" stroke="#16a34a" stroke-width="1.5"/>
+<text x="555" y="530" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="bold" text-anchor="middle" fill="#0f172a">rtmgr_sim</text>
+<text x="555" y="554" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="normal" text-anchor="middle" fill="#0f172a">10.0.2.15</text>
+<text x="555" y="576" font-family="DejaVu Sans, sans-serif" font-size="13" font-weight="normal" text-anchor="middle" fill="#0f172a">routing sim</text>
+<rect x="730" y="500" width="290" height="88" rx="10" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>
+<text x="875" y="530" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="bold" text-anchor="middle" fill="#0f172a">python_xapp_runner</text>
+<text x="875" y="554" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="normal" text-anchor="middle" fill="#0f172a">10.0.2.20</text>
+<text x="875" y="576" font-family="DejaVu Sans, sans-serif" font-size="13" font-weight="normal" text-anchor="middle" fill="#0f172a">xApp host</text>
+<rect x="60" y="640" width="980" height="95" rx="10" fill="#fff7ed" stroke="#ea580c" stroke-width="1.5"/>
+<text x="90" y="672" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="bold" text-anchor="start" fill="#c2410c">KPI monitor xApp</text>
+<text x="550" y="700" font-family="DejaVu Sans, sans-serif" font-size="15" font-weight="normal" text-anchor="middle" fill="#0f172a">RMR mtype 12050 indications -&gt; table + results/kpi-monitor.csv / .jsonl</text>
+<line x1="855" y1="610" x2="855" y2="640" stroke="#334155" stroke-width="2" marker-end="url(#arr)"/>
+<text x="875" y="630" font-family="DejaVu Sans, sans-serif" font-size="13" font-weight="normal" text-anchor="start" fill="#0f172a">exec</text>
+</svg>

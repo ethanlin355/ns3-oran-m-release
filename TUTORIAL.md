@@ -8,18 +8,7 @@ Ubuntu 22.04 (6 cores / 22 GB) on 2026-12-24, including Scenario Zero
 
 ## 0. What you are deploying
 
-```
-ns3-mmWave scenario (host, kernel SCTP)
-  1 LTE eNB + 1..4 mmWave gNBs, McUEs, DL UDP traffic
-  E2 node: E2 Setup -> RIC Subscription -> RIC Indication (1/s)
-        |  SCTP :36421, PPID 70, E2AP v2 / KPM v3
-        v
-Docker bridge 10.0.2.0/24
-  e2term 10.0.2.10   e2mgr 10.0.2.11   dbaas 10.0.2.12
-  submgr 10.0.2.13   rtmgr_sim 10.0.2.15   python_xapp_runner 10.0.2.20
-        |
-  KPI monitor xApp: table + results/kpi-monitor.csv/.jsonl
-```
+![Architecture](docs/architecture.svg)
 
 This is a minimal RIC subset (no appmgr/A1/O1/VESPA), not a full
 Kubernetes m-release deployment.
