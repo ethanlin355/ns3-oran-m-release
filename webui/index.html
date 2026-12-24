@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RIC KPI Monitor — m-release + ns3-mmWave</title>
+<style>
+*{box-sizing:border-box;margin:0;padding:0}
+:root{--txt:#f5f7ff;--dim:rgba(235,240,255,.62);--glass:rgba(255,255,255,.10);
+--stroke:rgba(255,255,255,.28);--accent:#64d2ff;--green:#30d158;--orange:#ff9f0a;--red:#ff453a}
+body{font-family:-apple-system,"SF Pro Display","Segoe UI",Roboto,"Helvetica Neue",sans-serif;
+color:var(--txt);min-height:100vh;padding:22px;overflow-x:hidden;
+background:
+ radial-gradient(900px 600px at 12% -10%,#3a5bd9 0,transparent 60%),
+ radial-gradient(800px 600px at 95% 0%,#7d3ad9 0,transparent 55%),
+ radial-gradient(1000px 800px at 50% 115%,#0a7ea4 0,transparent 60%),
+ linear-gradient(160deg,#0b1026,#131a3a 55%,#0a0f22)}
+.orb{position:fixed;border-radius:50%;filter:blur(70px);opacity:.55;pointer-events:none;animation:drift 18s ease-in-out infinite alternate}
+@keyframes drift{from{transform:translate(0,0)}to{transform:translate(60px,40px)}}
+header{display:flex;align-items:center;gap:16px;flex-wrap:wrap;margin-bottom:18px}
+h1{font-size:clamp(22px,3.4vw,34px);font-weight:700;letter-spacing:-.02em}
+.sub{color:var(--dim);font-size:13px;margin-top:3px}
+.pill{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.chip{padding:7px 14px;border-radius:999px;font-size:12.5px;font-weight:600;
+background:var(--glass);border:1px solid var(--stroke);
+backdrop-filter:blur(18px) saturate(180%);-webkit-backdrop-filter:blur(18px) saturate(180%);
+box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 8px 24px rgba(0,0,0,.25)}
+.dot{display:inline-block;width:8px;height:8px;border-radius:50%;background:var(--red);margin-right:6px;vertical-align:1px}
+.dot.on{background:var(--green);box-shadow:0 0 10px var(--green)}
+.grid{display:grid;grid-template-columns:repeat(12,1fr);gap:16px}
+.card{grid-column:span 12;border-radius:26px;padding:18px 20px;position:relative;overflow:hidden;
+background:linear-gradient(145deg,rgba(255,255,255,.16),rgba(255,255,255,.05) 45%,rgba(255,255,255,.09));
+border:1px solid var(--stroke);
+backdrop-filter:blur(26px) saturate(190%);-webkit-backdrop-filter:blur(26px) saturate(190%);
+box-shadow:inset 0 1px 0 rgba(255,255,255,.45),inset 0 -1px 0 rgba(255,255,255,.08),0 18px 44px rgba(2,6,24,.45);
+transition:transform .35s cubic-bezier(.2,.9,.25,1.2)}
+.card:hover{transform:translateY(-2px)}
+.card::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;
+background:linear-gradient(115deg,rgba(255,255,255,.22),transparent 38%)}
+.card h2{font-size:13px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;color:var(--dim);margin-bottom:12px}
+@media(min-width:900px){.span4{grid-column:span 4}.span8{grid-column:span 8}.span6{grid-column:span 6}.span3{grid-column:span 3}}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(128px,1fr));gap:12px}
+.kpi{border-radius:20px;padding:14px;background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.16);
+box-shadow:inset 0 1px 0 rgba(255,255,255,.3)}
+.kpi .name{font-size:11px;font-weight:700;letter-spacing:.08em;color:var(--dim);text-transform:uppercase}
+.kpi .val{font-size:30px;font-weight:700;letter-spacing:-.02em;margin:4px 0 2px;font-variant-numeric:tabular-nums}
+.kpi .unit{font-size:12px;color:var(--dim)}
+.bar{height:6px;border-radius:99px;background:rgba(255,255,255,.14);margin-top:9px;overflow:hidden}
+.bar i{display:block;height:100%;border-radius:99px;transition:width .6s cubic-bezier(.2,.9,.3,1);
+background:linear-gradient(90deg,#64d2ff,#30d158);box-shadow:0 0 12px rgba(100,210,255,.7)}
+canvas{width:100%;height:190px;display:block}
+select,button{font:inherit;color:var(--txt);background:rgba(255,255,255,.12);border:1px solid var(--stroke);
+border-radius:14px;padding:8px 14px;backdrop-filter:blur(14px);cursor:pointer}
+button{background:linear-gradient(145deg,rgba(100,210,255,.45),rgba(10,132,255,.35));font-weight:700;
+box-shadow:inset 0 1px 0 rgba(255,255,255,.5),0 8px 20px rgba(10,132,255,.35)}
+button:active{transform:scale(.97)}
+input[type=range]{width:100%;accent-color:#64d2ff;height:34px}
+table{width:100%;border-collapse:collapse;font-size:13.5px;font-variant-numeric:tabular-nums}
+th{color:var(--dim);text-align:right;padding:6px 8px;font-size:11px;text-transform:uppercase;letter-spacing:.07em}
+td{text-align:right;padding:7px 8px;border-top:1px solid rgba(255,255,255,.09)}
+th:first-child,td:first-child{text-align:left}
+tr.sel td{background:rgba(100,210,255,.13)}
+#log{height:190px;overflow-y:auto;font-size:12.5px;line-height:1.75;color:var(--dim)}
+#log b{color:var(--txt);font-weight:600}
+.flow{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:12.5px}
+.node{padding:9px 13px;border-radius:16px;background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.2);
+box-shadow:inset 0 1px 0 rgba(255,255,255,.35);font-weight:600;text-align:center}
+.node small{display:block;color:var(--dim);font-weight:500;font-size:10.5px}
+.arrow{color:var(--accent);font-weight:700;animation:pulse 1.6s infinite}
+@keyframes pulse{50%{opacity:.35}}
+.ues{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.ue{width:44px;height:44px;border-radius:50%;display:flex;align-items:center;justify-content:center;
+font-weight:700;font-size:13px;cursor:pointer;border:1px solid rgba(255,255,255,.35);
+box-shadow:inset 0 2px 6px rgba(255,255,255,.45),0 8px 18px rgba(0,0,0,.3);transition:transform .25s}
+.ue:hover{transform:scale(1.12)}.ue.sel{outline:2px solid #fff}
+footer{color:var(--dim);font-size:12px;margin-top:16px;text-align:center}
+</style></head><body>
+<div class="orb" style="width:420px;height:420px;background:#0a84ff;top:-140px;left:-100px"></div>
+<div class="orb" style="width:360px;height:360px;background:#bf5af2;top:30%;right:-140px;animation-delay:-6s"></div>
+<header>
+ <div><h1>RIC KPI Monitor</h1>
+ <div class="sub">O-RAN SC m-release Near-RT RIC · ns3-mmWave v8.0 · E2AP / E2SM-KPM Style 5 · E2SM-RC Style 2</div></div>
+ <div class="pill">
+  <span class="chip"><span class="dot" id="ricDot"></span>RIC <span id="ricTxt">—</span></span>
+  <span class="chip"><span class="dot" id="liveDot"></span><span id="liveTxt">waiting for indications</span></span>
+  <span class="chip" id="indCount">0 indications</span>
+ </div>
+</header>
+<div class="grid">
+ <section class="card span8"><h2>Live KPIs — UE <span id="selUeLabel">1</span></h2>
+  <div class="kpis" id="kpiCards"></div>
+  <div class="ues" id="ueBubbles"></div>
+ </section>
+ <section class="card span4"><h2>E2SM-RC Control · Slice PRB quota</h2>
+  <div style="font-size:30px;font-weight:700"><span id="prbVal">50</span><span style="font-size:14px;color:var(--dim)"> % dedicated</span></div>
+  <input type="range" id="prb" min="0" max="100" value="50">
+  <button id="sendCtl">Send RIC Control</button>
+  <div class="sub" style="margin-top:10px">Style 2 / Action 6 via KPI xApp. In the scenario the quota maps to gNB TxPower — watch RSRP move.</div>
+ </section>
+ <section class="card span6"><h2>RSRP / SINR history</h2><canvas id="chart1"></canvas></section>
+ <section class="card span6"><h2>CQI / RSRQ history</h2><canvas id="chart2"></canvas></section>
+ <section class="card span8"><h2>All UEs</h2><div style="overflow-x:auto"><table>
+  <thead><tr><th>UE</th><th>RSRP dBm</th><th>RSRQ dB</th><th>SINR dB</th><th>CQI</th><th>BW MHz</th><th>Updated</th></tr></thead>
+  <tbody id="ueTable"></tbody></table></div></section>
+ <section class="card span4"><h2>Event log</h2><div id="log"></div></section>
+ <section class="card"><h2>Path</h2><div class="flow">
+  <span class="node">ns3-mmWave<small>1 LTE + 1–4 gNB · McUEs</small></span><span class="arrow">— SCTP :36421 E2AP/KPM →</span>
+  <span class="node">e2term<small>10.0.2.10</small></span><span class="arrow">→</span>
+  <span class="node">submgr<small>10.0.2.13</small></span><span class="arrow">→</span>
+  <span class="node">KPI monitor xApp<small>RMR 12050</small></span><span class="arrow">— HTTP ingest →</span>
+  <span class="node">WebUI<small>SSE realtime</small></span>
+ </div></section>
+</div>
+<footer>RSRP/RSRQ derived from mmWave DL PHY PSD · bandwidth = configured carrier · original UI, layout inspired by ns-3-webui</footer>
+<script>
+const METRICS=[["RSRP_dBm","RSRP","dBm",-120,-50],["SINR_dB","SINR","dB",0,60],
+["RSRQ_dB","RSRQ","dB",-20,-3],["CQI","CQI","/ 15",0,15],["BW_MHz","Bandwidth","MHz",0,120]];
+let latest={},history={},selected="1",indications=0,lastMsg=0;
+const $=id=>document.getElementById(id);
+$("kpiCards").innerHTML=METRICS.map(([k,n,u])=>
+ `<div class="kpi"><div class="name">${n}</div><div class="val" id="v_${k}">—</div>
+  <div class="unit">${u}</div><div class="bar"><i id="b_${k}" style="width:0%"></i></div></div>`).join("");
+function fmt(v,d=1){return v==null?"—":Number(v).toFixed(d)}
+function render(){
+ const rec=latest[selected];
+ if(rec)for(const[k,,,lo,hi]of METRICS){const v=rec[k];
+  $("v_"+k).textContent=fmt(v,k==="CQI"?0:1);
+  $("b_"+k).style.width=v==null?0:Math.max(0,Math.min(100,(v-lo)/(hi-lo)*100))+"%";}
+ $("selUeLabel").textContent=selected;
+ const ues=Object.keys(latest).sort((a,b)=>a-b);
+ $("ueBubbles").innerHTML=ues.map(u=>{const s=latest[u].SINR_dB??0;
+  const c=s>30?"#30d158":s>15?"#64d2ff":s>5?"#ff9f0a":"#ff453a";
+  return `<div class="ue ${u===selected?"sel":""}" title="UE ${u} SINR ${fmt(s)} dB"
+   style="background:radial-gradient(circle at 32% 28%,rgba(255,255,255,.75),${c} 62%)"
+   onclick="selected='${u}';render()">${u}</div>`}).join("");
+ $("ueTable").innerHTML=ues.map(u=>{const r=latest[u];
+  return `<tr class="${u===selected?"sel":""}" onclick="selected='${u}';render()" style="cursor:pointer">
+  <td><b>UE ${u}</b></td><td>${fmt(r.RSRP_dBm,2)}</td><td>${fmt(r.RSRQ_dB,2)}</td>
+  <td>${fmt(r.SINR_dB,2)}</td><td>${fmt(r.CQI,0)}</td><td>${fmt(r.BW_MHz,2)}</td>
+  <td>${(r.wall_time||"").slice(11,19)}</td></tr>`}).join("");
+ $("indCount").textContent=indications+" indications";
+ draw($("chart1"),[["RSRP_dBm","#64d2ff",-120,-40],["SINR_dB","#30d158",0,65]]);
+ draw($("chart2"),[["CQI","#bf5af2",0,16],["RSRQ_dB","#ff9f0a",-16,-8]]);
+ const live=Date.now()-lastMsg<5000;
+ $("liveDot").className="dot"+(live?" on":"");
+ $("liveTxt").textContent=live?"live indications":"waiting for indications";
+}
+function draw(cv,series){
+ const dpr=devicePixelRatio||1,W=cv.clientWidth,H=cv.clientHeight;
+ cv.width=W*dpr;cv.height=H*dpr;const c=cv.getContext("2d");c.scale(dpr,dpr);
+ c.strokeStyle="rgba(255,255,255,.12)";c.lineWidth=1;
+ for(let i=1;i<4;i++){c.beginPath();c.moveTo(0,H*i/4);c.lineTo(W,H*i/4);c.stroke();}
+ const rows=(history[selected]||[]).slice(-80);
+ series.forEach(([k,color,lo,hi],si)=>{
+  if(rows.length<2)return;c.beginPath();c.strokeStyle=color;c.lineWidth=2.4;
+  c.lineJoin="round";c.shadowColor=color;c.shadowBlur=9;
+  rows.forEach((r,i)=>{const x=i/(rows.length-1)*(W-16)+8;
+   const y=H-14-((r[k]-lo)/(hi-lo))*(H-34);i?c.lineTo(x,y):c.moveTo(x,y);});
+  c.stroke();c.shadowBlur=0;c.fillStyle=color;c.font="700 12px -apple-system";
+  c.fillText(k.replace("_dBm","").replace("_dB",""),10,18+si*16);});
+}
+function logEv(ev){const d=document.createElement("div");
+ d.innerHTML=`<b>${ev.t}</b> ${ev.text}`;$("log").prepend(d);}
+async function init(){const s=await(await fetch("/api/state")).json();
+ latest=s.latest;history=s.history;indications=s.indications;
+ if(!latest[selected]&&Object.keys(latest).length)selected=Object.keys(latest)[0];
+ s.events.slice().reverse().forEach(logEv);setRic(s);render();}
+function setRic(s){$("ricDot").className="dot"+(s.ric_ok?" on":"");
+ $("ricTxt").textContent=s.ric_ok?(s.e2_nodes.join(", ")||"up, no E2 node"):"unreachable";}
+const es=new EventSource("/api/stream");
+es.onmessage=e=>{const m=JSON.parse(e.data);
+ if(m.type==="kpi"){const r=m.record,ue=String(r.ue_id);lastMsg=Date.now();
+  latest[ue]=r;(history[ue]=history[ue]||[]).push(r);
+  if(history[ue].length>300)history[ue].shift();render();}
+ else if(m.type==="event")logEv(m.event);
+ else if(m.type==="status")setRic(m);};
+setInterval(()=>{indications=indications;render()},2000);
+fetch("/api/state").then(r=>r.json()).then(s=>indications=s.indications);
+$("prb").oninput=e=>$("prbVal").textContent=e.target.value;
+$("sendCtl").onclick=async()=>{await fetch("/api/control",{method:"POST",
+ headers:{"Content-Type":"application/json"},
+ body:JSON.stringify({dedicated_prb:+$("prb").value})});};
+init();addEventListener("resize",render);
+</script></body></html>

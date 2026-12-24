@@ -135,3 +135,8 @@ asn1tools-valid and decoded by the xApp.
 Original work in this repo: [Apache-2.0](LICENSE). Vendored
 third-party components (notably `ric/`, AGPL-3.0) keep their own
 licenses — see [NOTICE](NOTICE).
+
+## WebUI
+
+Liquid-glass realtime dashboard: `./run-webui.sh` (port 8089), xApp
+`--webui_url http://<host>:8089`. See TUTORIAL.md section 12.

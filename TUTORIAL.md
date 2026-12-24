@@ -291,3 +291,23 @@ Wireshark: `tshark -Y 'e2ap.procedureCode==4'` shows request + ack.
   the VM variant instead — `ric/docker-compose.hostnet.yml` +
   `ric/docker-compose.shim.yml` + `run-e2e.sh`, which runs SCTP over
   a usrsctp UDP-encapsulation shim. See `README.md` Limitations.
+
+## 12. WebUI (liquid glass, realtime)
+
+```bash
+./run-webui.sh            # http://<host>:8089/
+```
+
+Then start the KPI xApp with `--webui_url http://<host>:8089`
+(from inside the xApp container use the host bridge/LAN/Tailscale IP).
+The xApp pushes every RIC Indication to the WebUI backend
+(`POST /api/ingest`); the browser receives them over SSE
+(`GET /api/stream`) — no polling, no CDN, Python stdlib only.
+Fallback: `python3 webui/server.py --jsonl results/kpi-monitor.jsonl`
+tails the xApp JSONL instead.
+
+The page shows live RSRP/RSRQ/SINR/CQI/bandwidth cards + history
+charts per UE, all-UE table, RIC/E2-node status (submgr debug REST),
+event log, and an E2SM-RC slice PRB quota slider: **Send RIC Control**
+queues the command, the xApp polls `/api/control/next` and sends
+Style 2 / Action 6 — watch RSRP move in realtime.

@@ -20,6 +20,7 @@ import csv
 import json
 import os
 import signal
+import threading
 import sys
 import time
 import urllib.request
@@ -100,6 +101,40 @@ class KpiMonXapp(xAppBase):
         self.control_sent = False
         self.e2_node_id = None
         self.first_ue_id = 1
+        self.webui_url = ""
+
+    def webui_post(self, payload):
+        if not self.webui_url:
+            return
+        try:
+            req = urllib.request.Request(
+                self.webui_url.rstrip("/") + "/api/ingest",
+                data=json.dumps(payload).encode(),
+                headers={"Content-Type": "application/json"})
+            urllib.request.urlopen(req, timeout=2).read()
+        except Exception:
+            pass  # WebUI is optional; never break indications
+
+    def webui_control_loop(self):
+        while True:
+            try:
+                with urllib.request.urlopen(
+                        self.webui_url.rstrip("/") + "/api/control/next",
+                        timeout=3) as resp:
+                    cmd = json.loads(resp.read().decode()).get("command")
+                if cmd:
+                    dedicated = int(cmd["dedicated_prb"])
+                    print(f"[kpimon] WebUI RC control: dedicated={dedicated}",
+                          flush=True)
+                    self.webui_post({"type": "event", "kind": "control",
+                                     "text": f"RIC Control sent: dedicated "
+                                             f"PRB {dedicated}%"})
+                    self.e2sm_rc.send_control_request_style_2_action_6(
+                        self.e2_node_id, self.first_ue_id, 0, 100,
+                        dedicated, ack_request=1)
+            except Exception:
+                pass
+            time.sleep(1)
 
     def my_subscription_callback(self, e2_agent_id, subscription_id,
                                  indication_hdr, indication_msg):
@@ -112,6 +147,7 @@ class KpiMonXapp(xAppBase):
         print("  UE      " + " ".join(f"{LABELS[m][0]:>8}" for m in METRICS),
               flush=True)
         ue_meas = meas.get("ueMeasData", {})
+        records = []
         for ue_id in sorted(ue_meas, key=lambda x: int(x)):
             values = {}
             for metric in METRICS:
@@ -137,6 +173,9 @@ class KpiMonXapp(xAppBase):
             self._csv_file.flush()
             with open(self.jsonl_path, "a") as fh:
                 fh.write(json.dumps(record) + "\n")
+            records.append(record)
+        if records:
+            self.webui_post({"type": "kpi", "records": records})
         if (self.control_after and not self.control_sent
                 and self.indication_count >= self.control_after):
             self.control_sent = True
@@ -187,6 +226,8 @@ if __name__ == "__main__":
     parser.add_argument("--control_after_indications", type=int, default=0,
                         help="send E2SM-RC PRB quota control after N indications (0=off)")
     parser.add_argument("--control_dedicated_prb", type=int, default=50)
+    parser.add_argument("--webui_url", type=str, default="",
+                        help="push realtime KPIs to WebUI, e.g. http://host:8089")
     parser.add_argument("--submgr_debug_url", type=str,
                         default="http://10.0.2.13:8080")
     args = parser.parse_args()
@@ -208,6 +249,11 @@ if __name__ == "__main__":
     xapp.control_after = args.control_after_indications
     xapp.control_dedicated = args.control_dedicated_prb
     xapp.e2_node_id = e2_node_id
+    xapp.webui_url = args.webui_url
+    if args.webui_url:
+        xapp.webui_post({"type": "event", "kind": "xapp",
+                         "text": f"KPI xApp started, node {e2_node_id}"})
+        threading.Thread(target=xapp.webui_control_loop, daemon=True).start()
     signal.signal(signal.SIGQUIT, xapp.signal_handler)
     signal.signal(signal.SIGTERM, xapp.signal_handler)
     signal.signal(signal.SIGINT, xapp.signal_handler)
