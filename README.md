@@ -1,9 +1,5 @@
 # RIC KPI Monitor: m-release RIC + ns3-mmWave v8.0 over E2AP/E2SM R003 v03.00
 
-Step-by-step deployment: [TUTORIAL.md](TUTORIAL.md).
-
-![Architecture](docs/architecture.svg)
-
 Replaces the outdated Bronze-era ns-O-RAN tutorial stack
 (https://openrangym.com/tutorials/ns-o-ran) with the newest stable
 components that actually interoperate:
@@ -129,14 +125,3 @@ asn1tools-valid and decoded by the xApp.
 - RSRP/RSRQ are derived (above), bandwidth is configured carrier BW.
 - Reporting period is simulation time; indications arrive as fast as
   the simulator runs.
-
-## License
-
-Original work in this repo: [Apache-2.0](LICENSE). Vendored
-third-party components (notably `ric/`, AGPL-3.0) keep their own
-licenses — see [NOTICE](NOTICE).
-
-## WebUI
-
-Liquid-glass realtime dashboard: `./run-webui.sh` (port 8089), xApp
-`--webui_url http://<host>:8089`. See TUTORIAL.md section 12.
