@@ -1,5 +1,5 @@
 // libe2node: minimal E2 node (gNB) codec + SCTP client for the OSC
-// Near-RT RIC (m-release e2term), speaking E2AP v2 with an E2SM-KPM v3
+// Near-RT RIC (m-release e2term), speaking E2AP R003 v03.00 with E2SM-KPM v3 + E2SM-RC
 // RAN function (report style 5) for per-UE KPI monitoring:
 //   L1M.SS-RSRP.UEID, L1M.SS-RSRQ.UEID, L1M.SS-SINR.UEID,
 //   CARR.WBCQI.UEID, RRU.BandwidthDl.UEID
@@ -30,6 +30,8 @@
 #include <vector>
 
 #include "kpm_aper.h"
+#include "rc_aper.h"
+#include <functional>
 
 namespace e2node {
 
@@ -43,6 +45,9 @@ struct Config {
   uint32_t gnbId = 1;                // gNB-ID value
   int gnbIdBits = 28;                // gNB-ID BIT STRING length, 22..32
   long ranFunctionId = 2;            // KPM RAN function id (xApp expects 2)
+  long rcRanFunctionId = 3;          // E2SM-RC RAN function id (xApp expects 3)
+  // Called on RIC Control (Style2/Action6); return false -> Control Failure.
+  std::function<bool(const rc::ControlRequest &, std::string *)> onControl;
   long transactionId = 1;            // E2Setup TransactionID
 };
 
@@ -119,6 +124,7 @@ class E2Node {
                           const std::array<uint8_t, 8> *ntpTimestamp = nullptr);
   // Process one received E2AP PDU; if a reply is due it is placed in
   // *responseOut (cleared otherwise). Poll() is a thin socket wrapper.
+  const rc::ControlRequest &lastControl() const { return lastControl_; }
   bool HandlePdu(const std::vector<uint8_t> &in,
                  std::vector<uint8_t> *responseOut);
 
@@ -128,6 +134,7 @@ class E2Node {
   int sock_ = -1;
   bool setupComplete_ = false;
   Subscription sub_;
+  rc::ControlRequest lastControl_;
   long indicationSn_ = 0;
 };
 
@@ -138,6 +145,8 @@ std::vector<uint8_t> BuildRicSubscriptionRequestPdu(
     const std::vector<std::string> &measNames, long granulPeriodMs);
 std::vector<uint8_t> BuildRicSubscriptionDeleteRequestPdu(
     long ricRequestorId, long ricInstanceId, long ranFunctionId);
+std::vector<uint8_t> BuildRicControlRequestPdu(long ricRequestorId, long ricInstanceId,
+    long ranFunctionId, int ueId, long minPrb, long maxPrb, long dedicatedPrb);
 std::vector<uint8_t> BuildE2SetupResponsePdu(long transactionId,
                                              long ranFunctionId);
 

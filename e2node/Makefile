@@ -19,7 +19,7 @@ CPPFLAGS += -I. -Igenerated-e2ap -DASN_DISABLE_OER_SUPPORT
 
 E2AP_SRCS := $(wildcard generated-e2ap/*.c)
 E2AP_OBJS := $(patsubst %.c,build/%.o,$(E2AP_SRCS))
-LIB_OBJS  := build/e2node.o build/kpm_aper.o $(E2AP_OBJS)
+LIB_OBJS  := build/e2node.o build/kpm_aper.o build/rc_aper.o $(E2AP_OBJS)
 
 all: libe2node.a test_codec
 

@@ -18,7 +18,7 @@
 <line x1="650" y1="180" x2="700" y2="180" stroke="#334155" stroke-width="2" marker-end="url(#arr)"/>
 <line x1="370" y1="270" x2="370" y2="340" stroke="#334155" stroke-width="2" marker-end="url(#arr)"/>
 <text x="390" y="292" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="normal" text-anchor="start" fill="#0f172a">E2 Setup -&gt; RIC Subscription -&gt; RIC Indication (1/s)</text>
-<text x="390" y="316" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="normal" text-anchor="start" fill="#0f172a">SCTP :36421, PPID 70, E2AP v2 / E2SM-KPM v3 Style 5</text>
+<text x="390" y="316" font-family="DejaVu Sans, sans-serif" font-size="14" font-weight="normal" text-anchor="start" fill="#0f172a">SCTP :36421, PPID 70, E2AP R003 v03.00 / KPM Style 5 + RC Style 2</text>
 <rect x="60" y="340" width="980" height="270" rx="10" fill="#f0fdf4" stroke="#16a34a" stroke-width="1.5"/>
 <text x="90" y="372" font-family="DejaVu Sans, sans-serif" font-size="16" font-weight="bold" text-anchor="start" fill="#15803d">Docker bridge 10.0.2.0/24 - O-RAN SC m-release RIC (minimal subset)</text>
 <rect x="90" y="395" width="290" height="88" rx="10" fill="#dcfce7" stroke="#16a34a" stroke-width="1.5"/>

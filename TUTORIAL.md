@@ -2,7 +2,7 @@
 
 O-RAN SC **m-release** Near-RT RIC + **ns3-mmWave v8.0** (ns-3.42) with a
 KPI monitor xApp reporting per-UE RSRP / RSRQ / SINR / CQI / bandwidth
-over **E2AP v2 / E2SM-KPM v3** (Report Style 5). Verified end-to-end on
+over **O-RAN.WG3.E2AP/E2SM/E2SM-KPM/E2SM-RC-R003-v03.00** (KPM Report Style 5, RC Control Style 2/Action 6). Verified end-to-end on
 Ubuntu 22.04 (6 cores / 22 GB) on 2026-12-24, including Scenario Zero
 (1 LTE eNB + 4 mmWave gNBs, 12 moving UEs) with Wireshark E2AP capture.
 
@@ -241,6 +241,31 @@ descriptor (name, version, RMR ports, subscription/control
 capabilities), onboard via appmgr's onboarding API, deploy, and let
 rtmgr distribute routes. The xApp code and subscription payloads in
 this repo carry over; only identity, routing and deployment change.
+
+## 11. E2SM-RC control (R003 v03.00)
+
+The E2 node advertises a second RAN function: E2SM-RC (ID 3, OID
+`1.3.6.1.4.1.53148.1.1.2.3`), Control Style 2 (Radio Resource
+Allocation Control), Action 6 (Slice-level PRB quota), header /
+message / outcome Format 1. Send it from the KPI xApp after N
+indications:
+
+```bash
+XAPP_EXTRA_ARGS='--control_after_indications 3 --control_dedicated_prb 0' ./run-e2e.sh
+# Ubuntu: add --control_after_indications 3 --control_dedicated_prb 0 to the xApp command
+```
+
+Flow: xApp RMR 12040 -> e2term -> RICcontrolRequest (procedureCode
+4, IEs 29,5,22,23,21) -> E2 node applies -> RICcontrolAcknowledge
+(IEs 29,5,32, ControlOutcome Format1 with applied ratios) -> xApp
+prints `Received RIC_CONTROL_ACK`. The scenario has no slicing
+scheduler, so dedicated PRB ratio maps to gNB DL TxPower
+(100 = 30 dBm default, 0 = 10 dBm): watch RSRP/SINR drop in the
+next KPM indications (~20 dB at dedicated=0, verified 2026-12-24).
+Invalid RAN function/style/action/ratios get RICcontrolFailure
+(IEs 29,5,1 + Cause) and `Received RIC_CONTROL_FAILURE` in the xApp.
+Wireshark: `tshark -Y 'e2ap.procedureCode==4'` shows request + ack.
+
 
 ## Troubleshooting
 

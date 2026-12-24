@@ -14,7 +14,7 @@
  *           (same mapping the UE PHY uses for wideband CQI feedback)
  *   BW    : MmWavePhyMacCommon carrier bandwidth, MHz
  *
- * KPIs are reported to the Near-RT RIC over E2 (E2AP v2 / E2SM-KPM v3,
+ * KPIs are reported to the Near-RT RIC over E2 (E2AP R003 v03.00 / E2SM-KPM v3 + E2SM-RC,
  * Report Style 5) via the oran-interface contrib module (libe2node), and
  * also written to a local CSV for offline sanity checking.
  *
@@ -62,6 +62,7 @@ struct UeKpi
 
 static std::map<uint64_t, UeKpi> g_ueKpis;
 static std::unique_ptr<e2node::E2Node> g_e2Node;
+static std::vector<Ptr<MmWaveEnbPhy>> g_gnbPhys;
 static std::ofstream g_csv;
 static double g_bandwidthMHz = 100.0;
 static uint32_t g_numRb = 139;
@@ -151,6 +152,10 @@ BuildUeReports()
 static void
 ReportKpis(double periodSeconds)
 {
+    if (g_e2Node)
+    {
+        g_e2Node->Poll(200); // receive RC control before reporting
+    }
     if (g_e2Node && g_e2Node->subscriptionActive())
     {
         auto reports = BuildUeReports();
@@ -293,6 +298,10 @@ main(int argc, char* argv[])
 
     NetDeviceContainer lteEnbDevs = mmwaveHelper->InstallLteEnbDevice(lteEnbNodes);
     NetDeviceContainer mmWaveEnbDevs = mmwaveHelper->InstallEnbDevice(mmWaveEnbNodes);
+    for (uint32_t g = 0; g < mmWaveEnbDevs.GetN(); ++g)
+    {
+        g_gnbPhys.push_back(DynamicCast<MmWaveEnbNetDevice>(mmWaveEnbDevs.Get(g))->GetPhy());
+    }
     NetDeviceContainer mcUeDevs = mmwaveHelper->InstallMcUeDevice(ueNodes);
 
     internet.Install(ueNodes);
@@ -354,6 +363,28 @@ main(int argc, char* argv[])
         config.ricPort = ricPort;
         config.localIp = localIp;
         config.gnbId = gnbId;
+        // E2SM-RC Style2/Action6 slice PRB quota -> gNB DL TxPower mapping
+        // (scenario has no slicing scheduler): dedicated ratio 100 = 30 dBm
+        // (default), 0 = 10 dBm. Observable as RSRP/SINR shift in KPM.
+        config.onControl = [](const e2node::rc::ControlRequest& ctrl, std::string*) {
+            double txPowerDbm = 10.0 + 0.2 * ctrl.dedicatedPrbRatio;
+            for (auto& phy : g_gnbPhys)
+            {
+                phy->SetTxPower(txPowerDbm);
+                // TX PSD is only rebuilt in SetSubChannels(); re-apply
+                // full RB mask so the new power takes effect.
+                std::vector<int> mask;
+                for (uint32_t rb = 0; rb < g_numRb; ++rb)
+                {
+                    mask.push_back(static_cast<int>(rb));
+                }
+                phy->SetSubChannels(mask);
+            }
+            std::cout << "[scenario] RC control: dedicated PRB ratio="
+                      << ctrl.dedicatedPrbRatio << " -> gNB TxPower="
+                      << txPowerDbm << " dBm" << std::endl;
+            return true;
+        };
         g_e2Node = std::make_unique<e2node::E2Node>(config);
         NS_LOG_UNCOND("Connecting E2 node to RIC at " << ricIp << ":" << ricPort << " ...");
         if (!g_e2Node->Connect())

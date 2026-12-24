@@ -1,3 +1,20 @@
+# v1.1.0 — R003 v03.00 alignment + E2SM-RC control
+
+- Spec alignment: O-RAN.WG3.E2AP-R003-v03.00, E2SM-R003-v03.00,
+  E2SM-KPM-R003-v03.00, E2SM-RC-R003-v03.00 (module OID arcs:
+  E2AP version2, KPM version3, E2SM common/RC version1).
+- New E2SM-RC RAN function (ID 3): Control Style 2 / Action 6
+  slice PRB quota, header/message/outcome Format 1, hand-rolled
+  APER codec validated byte-for-byte vs asn1tools goldens.
+- RIC Control handling in libe2node: Acknowledge with outcome,
+  Failure + Cause on invalid control; scenario maps dedicated
+  PRB ratio to gNB TxPower (observable ~20 dB RSRP drop at 0).
+- xApp: `--control_after_indications` / `--control_dedicated_prb`.
+- Verified 2026-12-24 on VM hostnet+shim: E2 Setup (KPM+RC
+  functions), subscription, 14 indications, control request ->
+  acknowledge (tshark procedureCode 4), ACK in xApp, KPI effect.
+  Codec tests: 30 checks pass.
+
 # v1.0.0 — m-release RIC + ns3-mmWave KPI monitor
 
 First release. Verified end-to-end 2026-12-24 on Ubuntu 22.04

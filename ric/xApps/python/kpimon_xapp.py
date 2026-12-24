@@ -95,6 +95,11 @@ class KpiMonXapp(xAppBase):
             )
             self._csv_file.flush()
         self.indication_count = 0
+        self.control_after = 0
+        self.control_dedicated = 50
+        self.control_sent = False
+        self.e2_node_id = None
+        self.first_ue_id = 1
 
     def my_subscription_callback(self, e2_agent_id, subscription_id,
                                  indication_hdr, indication_msg):
@@ -132,6 +137,15 @@ class KpiMonXapp(xAppBase):
             self._csv_file.flush()
             with open(self.jsonl_path, "a") as fh:
                 fh.write(json.dumps(record) + "\n")
+        if (self.control_after and not self.control_sent
+                and self.indication_count >= self.control_after):
+            self.control_sent = True
+            print(f"[kpimon] sending E2SM-RC Style2/Action6 slice PRB quota "
+                  f"min=0 max=100 dedicated={self.control_dedicated} "
+                  f"to {self.e2_node_id} ue={self.first_ue_id}", flush=True)
+            self.e2sm_rc.send_control_request_style_2_action_6(
+                self.e2_node_id, self.first_ue_id, 0, 100,
+                self.control_dedicated, ack_request=1)
 
     @xAppBase.start_function
     def start(self, e2_node_id, ue_ids, report_period_ms):
@@ -170,6 +184,9 @@ if __name__ == "__main__":
                         help="comma-separated UE ids (gNB-CU-UE-F1AP-ID)")
     parser.add_argument("--report_period_ms", type=int, default=1000)
     parser.add_argument("--out_dir", type=str, default="/opt/xApps/results")
+    parser.add_argument("--control_after_indications", type=int, default=0,
+                        help="send E2SM-RC PRB quota control after N indications (0=off)")
+    parser.add_argument("--control_dedicated_prb", type=int, default=50)
     parser.add_argument("--submgr_debug_url", type=str,
                         default="http://10.0.2.13:8080")
     args = parser.parse_args()
@@ -188,8 +205,12 @@ if __name__ == "__main__":
     xapp = KpiMonXapp(args.config, args.http_server_port, args.rmr_port,
                       args.out_dir)
     xapp.e2sm_kpm.set_ran_func_id(args.ran_func_id)
+    xapp.control_after = args.control_after_indications
+    xapp.control_dedicated = args.control_dedicated_prb
+    xapp.e2_node_id = e2_node_id
     signal.signal(signal.SIGQUIT, xapp.signal_handler)
     signal.signal(signal.SIGTERM, xapp.signal_handler)
     signal.signal(signal.SIGINT, xapp.signal_handler)
     ue_ids = [int(x) for x in args.ue_ids.split(",") if x.strip()]
+    xapp.first_ue_id = ue_ids[0]
     xapp.start(e2_node_id, ue_ids, args.report_period_ms)

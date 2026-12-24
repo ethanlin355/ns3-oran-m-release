@@ -54,7 +54,7 @@ $POD run --rm --network host --name kpimon_xapp \
   -v "$ROOT/ric/ric/configs-hostnet/routes.rtg:/opt/ric/config/uta-rtg.rt" \
   -v "$ROOT/ric/xApps/python:/opt/xApps" \
   localhost/python_xapp_runner:m-release \
-  python3 /opt/xApps/kpimon_xapp.py --rmr_port 4562 \
+  python3 /opt/xApps/kpimon_xapp.py --rmr_port 4562 ${XAPP_EXTRA_ARGS:-} \
     --submgr_debug_url http://127.0.0.13:8080 \
     --out_dir /opt/xApps/results \
   > logs/kpimon-xapp.log 2>&1 &

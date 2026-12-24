@@ -1,4 +1,4 @@
-# RIC KPI Monitor: m-release RIC + ns3-mmWave v8.0 over E2AP v2 / E2SM-KPM v3
+# RIC KPI Monitor: m-release RIC + ns3-mmWave v8.0 over E2AP/E2SM R003 v03.00
 
 Step-by-step deployment: [TUTORIAL.md](TUTORIAL.md).
 
@@ -12,12 +12,34 @@ components that actually interoperate:
 |---|---|
 | Near-RT RIC | O-RAN SC **m-release** (e2term/e2mgr 6.0.8, submgr 0.10.4, dbaas 0.6.5, rtmgr_sim + xapp-frame-py built from m-release) |
 | RAN simulator | **ns3-mmWave v8.0** (ns-3.42), 1 static UE |
-| E2 interface | **E2AP v2 + E2SM-KPM v3**, KPM Report Style 5 / Indication Format 3 (per-UE) |
+| E2 interface | **O-RAN.WG3.E2AP/E2SM/E2SM-KPM/E2SM-RC-R003-v03.00**, KPM Report Style 5 / Indication Format 3 (per-UE), RC Control Style 2 / Action 6 |
 | xApp | rewritten Python KPI monitor (`xapp/kpimon_xapp.py`) |
 
-Newer O-RAN Alliance spec revisions (KPM v7/v8, E2AP v8/v9) exist on
-paper, but no stable OSC RIC release implements them; m-release
-components decode E2AP v2 / KPM v3, so that is the wire format here.
+Spec alignment (R003 v03.00): E2AP module OID arc is version2 and
+E2SM-KPM arc is version3 (OID 1.3.6.1.4.1.53148.1.3.2.2), E2SM common
+arc version1, E2SM-RC arc version1 (OID 1.3.6.1.4.1.53148.1.1.2.3) --
+these are the R003-v03.00 wire formats srsRAN Project also claims.
+The m-release e2term/e2mgr decode them (verified on the wire,
+procedureCodes 1/8/5/4). Newer Alliance revisions (KPM v7/v8,
+E2AP v8/v9) exist on paper but no stable OSC RIC implements them.
+
+## E2SM-RC control
+
+The E2 node also advertises an E2SM-RC RAN function (ID 3, Control
+Style 2 "Radio Resource Allocation Control", Action 6 "Slice-level
+PRB quota", header/message/outcome Format 1). The xApp can send it:
+
+```bash
+XAPP_EXTRA_ARGS='--control_after_indications 3 --control_dedicated_prb 0' ./run-e2e.sh
+```
+
+The scenario has no slicing scheduler, so dedicated PRB ratio maps
+to gNB DL TxPower (100 -> 30 dBm default, 0 -> 10 dBm, linear).
+Verified 2026-12-24: RICcontrolRequest -> RICcontrolAcknowledge
+(ControlOutcome Format1 ratios 0/100/0), xApp `Received
+RIC_CONTROL_ACK`, RSRP dropped ~20 dB in subsequent KPM indications
+(-65.6 -> -85.6 dBm). Invalid RAN function/style/action or ratios
+return RICcontrolFailure with Cause.
 
 ## What it reports (per UE, every 1 s)
 
@@ -43,8 +65,8 @@ use `--ueDistance` / `--movingUes` / `--numUes` for other regimes.
   `docker-compose.yml` is the canonical bridge-network stack for a
   normal host; `docker-compose.hostnet.yml` + `docker-compose.shim.yml`
   are the variant that runs on this VM (see Limitations).
-- `e2node/` - E2 node library (E2AP v2 codec from e2term's own generated
-  code + hand-rolled KPM v3 APER codec; asn1c 0.9.28 only emits UPER).
+- `e2node/` - E2 node library (E2AP codec from e2term's own generated
+  code + hand-rolled KPM/RC APER codecs; asn1c 0.9.28 only emits UPER).
 - `sctp-shim/` - usrsctp LD_PRELOAD shim (see Limitations).
 - `xapp/kpimon_xapp.py` - KPI monitor xApp (also in `ric/xApps/python/`).
 - `ns3-mmwave/` - working tree: `scratch/kpi-monitor-scenario.cc` +

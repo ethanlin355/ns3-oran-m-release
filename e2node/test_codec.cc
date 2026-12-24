@@ -241,6 +241,25 @@ int main() {
   CHECK(IeOrder(response, {29, 5}, 9),
         "subscription delete response IEs 29,5 procedure 9");
 
+  // E2SM-RC R003 v03.00: Style2/Action6 slice PRB quota control.
+  auto ctrlReq = BuildRicControlRequestPdu(7, 43, 3, 1, 0, 100, 50);
+  std::cout << "  RICcontrolRequest hex=" << Hex(ctrlReq) << "\n";
+  CHECK(IeOrder(ctrlReq, {29, 5, 22, 23, 21}, 4),
+        "control request IEs 29,5,22,23,21 procedure 4");
+  CHECK(node.HandlePdu(ctrlReq, &response), "control request handled");
+  CHECK(node.lastControl().ueId == 1 && node.lastControl().styleType == 2 &&
+            node.lastControl().actionId == 6 &&
+            node.lastControl().minPrbRatio == 0 &&
+            node.lastControl().maxPrbRatio == 100 &&
+            node.lastControl().dedicatedPrbRatio == 50,
+        "control ratios decoded 0/100/50");
+  CHECK(IeOrder(response, {29, 5, 32}, 4),
+        "control acknowledge IEs 29,5,32 procedure 4");
+  auto badReq = BuildRicControlRequestPdu(7, 44, 99, 1, 0, 100, 50);
+  CHECK(!node.HandlePdu(badReq, &response), "control wrong RAN function rejected");
+  CHECK(IeOrder(response, {29, 5, 1}, 4),
+        "control failure IEs 29,5,1 procedure 4");
+
   std::cout << (failures == 0 ? "ALL TESTS PASSED\n" : "TESTS FAILED\n");
   return failures == 0 ? 0 : 1;
 }

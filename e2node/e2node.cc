@@ -39,6 +39,7 @@ namespace {
 // E2AP procedure codes / IE ids (constantDefinition.asn, E2AP v2).
 constexpr long kProcE2Setup = 1;
 constexpr long kProcErrorIndication = 2;
+constexpr long kProcRicControl = 4;
 constexpr long kProcRicIndication = 5;
 constexpr long kProcRicSubscription = 8;
 constexpr long kProcRicSubscriptionDelete = 9;
@@ -54,6 +55,10 @@ constexpr long kIeRicActionAdmittedItem = 14;
 constexpr long kIeRicActionId = 15;
 constexpr long kIeRicActionsAdmitted = 17;
 constexpr long kIeRicActionToBeSetupItem = 19;
+constexpr long kIeRicControlAckRequest = 21;
+constexpr long kIeRicControlHeader = 22;
+constexpr long kIeRicControlMessage = 23;
+constexpr long kIeRicControlOutcome = 32;
 constexpr long kIeRicIndicationHeader = 25;
 constexpr long kIeRicIndicationMessage = 26;
 constexpr long kIeRicIndicationSn = 27;
@@ -129,6 +134,15 @@ E2AP_PDU_t *NewSuccessful(long procedureCode, long criticality) {
   pdu->choice.successfulOutcome = Alloc<SuccessfulOutcome_t>();
   pdu->choice.successfulOutcome->procedureCode = procedureCode;
   pdu->choice.successfulOutcome->criticality = criticality;
+  return pdu;
+}
+
+E2AP_PDU_t *NewUnsuccessful(long procedureCode, long criticality) {
+  auto *pdu = Alloc<E2AP_PDU_t>();
+  pdu->present = E2AP_PDU_PR_unsuccessfulOutcome;
+  pdu->choice.unsuccessfulOutcome = Alloc<UnsuccessfulOutcome_t>();
+  pdu->choice.unsuccessfulOutcome->procedureCode = procedureCode;
+  pdu->choice.unsuccessfulOutcome->criticality = criticality;
   return pdu;
 }
 
@@ -266,6 +280,14 @@ std::vector<uint8_t> E2Node::BuildE2SetupRequestPdu() const {
   rf.ranFunctionRevision = 1;
   SetPrintableString(&rf.ranFunctionOID, "1.3.6.1.4.1.53148.1.3.2.2");
   ASN_SEQUENCE_ADD(&ie3->value.choice.RANfunctions_List.list, item);
+  auto *rcItem = NewIe<RANfunction_ItemIEs_t>(kIeRanFunctionItem, kCritIgnore);
+  rcItem->value.present = RANfunction_ItemIEs__value_PR_RANfunction_Item;
+  auto &rcRf = rcItem->value.choice.RANfunction_Item;
+  rcRf.ranFunctionID = cfg_.rcRanFunctionId;
+  SetOctetString(&rcRf.ranFunctionDefinition, rc::EncodeRanFunctionDefinition());
+  rcRf.ranFunctionRevision = 1;
+  SetPrintableString(&rcRf.ranFunctionOID, "1.3.6.1.4.1.53148.1.1.2.3");
+  ASN_SEQUENCE_ADD(&ie3->value.choice.RANfunctions_List.list, rcItem);
   ASN_SEQUENCE_ADD(&ies.list, ie3);
 
   auto *ie4 = NewIe<E2setupRequestIEs_t>(
@@ -550,6 +572,97 @@ bool E2Node::HandlePdu(const std::vector<uint8_t> &in,
       sub_ = Subscription{};
       if (responseOut)
         *responseOut = BuildSubscriptionDeleteResponsePdu(reqor, inst);
+    } else if (im->procedureCode == kProcRicControl &&
+               im->value.present ==
+                   InitiatingMessage__value_PR_RICcontrolRequest) {
+      long reqor = -1, inst = -1, ranFunc = -1, ackReq = 0;
+      std::vector<uint8_t> header, message;
+      auto &ies = im->value.choice.RICcontrolRequest.protocolIEs;
+      for (int i = 0; i < ies.list.count; ++i) {
+        auto *ie = ies.list.array[i];
+        if (ie->id == kIeRicRequestId &&
+            ie->value.present == RICcontrolRequest_IEs__value_PR_RICrequestID) {
+          reqor = ie->value.choice.RICrequestID.ricRequestorID;
+          inst = ie->value.choice.RICrequestID.ricInstanceID;
+        } else if (ie->id == kIeRanFunctionId &&
+                   ie->value.present == RICcontrolRequest_IEs__value_PR_RANfunctionID) {
+          ranFunc = ie->value.choice.RANfunctionID;
+        } else if (ie->id == kIeRicControlHeader &&
+                   ie->value.present == RICcontrolRequest_IEs__value_PR_RICcontrolHeader) {
+          header.assign(ie->value.choice.RICcontrolHeader.buf,
+                        ie->value.choice.RICcontrolHeader.buf + ie->value.choice.RICcontrolHeader.size);
+        } else if (ie->id == kIeRicControlMessage &&
+                   ie->value.present == RICcontrolRequest_IEs__value_PR_RICcontrolMessage) {
+          message.assign(ie->value.choice.RICcontrolMessage.buf,
+                         ie->value.choice.RICcontrolMessage.buf + ie->value.choice.RICcontrolMessage.size);
+        } else if (ie->id == kIeRicControlAckRequest &&
+                   ie->value.present == RICcontrolRequest_IEs__value_PR_RICcontrolAckRequest) {
+          ackReq = ie->value.choice.RICcontrolAckRequest;
+        }
+      }
+      rc::ControlRequest ctrl;
+      std::string err;
+      bool ok = ranFunc == cfg_.rcRanFunctionId &&
+                rc::DecodeControlHeader(header, ctrl, &err) &&
+                rc::DecodeControlMessage(message, ctrl, &err) &&
+                ctrl.styleType == 2 && ctrl.actionId == 6 &&
+                ctrl.minPrbRatio >= 0 && ctrl.maxPrbRatio >= ctrl.minPrbRatio &&
+                ctrl.dedicatedPrbRatio >= 0 && ctrl.dedicatedPrbRatio <= 100;
+      if (ok && cfg_.onControl) ok = cfg_.onControl(ctrl, &err);
+      if (ok) {
+        lastControl_ = ctrl;
+        Log("RIC control applied: ue=" + std::to_string(ctrl.ueId) +
+            " style=2 action=6 min/max/dedicated PRB=" +
+            std::to_string(ctrl.minPrbRatio) + "/" +
+            std::to_string(ctrl.maxPrbRatio) + "/" +
+            std::to_string(ctrl.dedicatedPrbRatio));
+      } else {
+        Log("RIC control rejected: ranFunc=" + std::to_string(ranFunc) + " " + err);
+        handled = false;
+      }
+      if (ackReq == RICcontrolAckRequest_ack && responseOut) {
+        if (ok) {
+          auto *rpdu = NewSuccessful(kProcRicControl, kCritReject);
+          auto &rv = rpdu->choice.successfulOutcome->value;
+          rv.present = SuccessfulOutcome__value_PR_RICcontrolAcknowledge;
+          auto &ries = rv.choice.RICcontrolAcknowledge.protocolIEs;
+          auto *a1 = NewIe<RICcontrolAcknowledge_IEs_t>(kIeRicRequestId, kCritReject);
+          a1->value.present = RICcontrolAcknowledge_IEs__value_PR_RICrequestID;
+          a1->value.choice.RICrequestID.ricRequestorID = reqor;
+          a1->value.choice.RICrequestID.ricInstanceID = inst;
+          ASN_SEQUENCE_ADD(&ries.list, a1);
+          auto *a2 = NewIe<RICcontrolAcknowledge_IEs_t>(kIeRanFunctionId, kCritReject);
+          a2->value.present = RICcontrolAcknowledge_IEs__value_PR_RANfunctionID;
+          a2->value.choice.RANfunctionID = ranFunc;
+          ASN_SEQUENCE_ADD(&ries.list, a2);
+          auto *a3 = NewIe<RICcontrolAcknowledge_IEs_t>(kIeRicControlOutcome, kCritReject);
+          a3->value.present = RICcontrolAcknowledge_IEs__value_PR_RICcontrolOutcome;
+          SetOctetString(&a3->value.choice.RICcontrolOutcome,
+                         rc::EncodeControlOutcome(ctrl.minPrbRatio, ctrl.maxPrbRatio, ctrl.dedicatedPrbRatio));
+          ASN_SEQUENCE_ADD(&ries.list, a3);
+          *responseOut = EncodePdu(rpdu);
+        } else {
+          auto *rpdu = NewUnsuccessful(kProcRicControl, kCritReject);
+          auto &rv = rpdu->choice.unsuccessfulOutcome->value;
+          rv.present = UnsuccessfulOutcome__value_PR_RICcontrolFailure;
+          auto &ries = rv.choice.RICcontrolFailure.protocolIEs;
+          auto *a1 = NewIe<RICcontrolFailure_IEs_t>(kIeRicRequestId, kCritReject);
+          a1->value.present = RICcontrolFailure_IEs__value_PR_RICrequestID;
+          a1->value.choice.RICrequestID.ricRequestorID = reqor;
+          a1->value.choice.RICrequestID.ricInstanceID = inst;
+          ASN_SEQUENCE_ADD(&ries.list, a1);
+          auto *a2 = NewIe<RICcontrolFailure_IEs_t>(kIeRanFunctionId, kCritReject);
+          a2->value.present = RICcontrolFailure_IEs__value_PR_RANfunctionID;
+          a2->value.choice.RANfunctionID = ranFunc;
+          ASN_SEQUENCE_ADD(&ries.list, a2);
+          auto *a3 = NewIe<RICcontrolFailure_IEs_t>(kIeCause, kCritIgnore);
+          a3->value.present = RICcontrolFailure_IEs__value_PR_Cause;
+          a3->value.choice.Cause.present = Cause_PR_ricService;
+          a3->value.choice.Cause.choice.ricService = CauseRICservice_ran_function_not_supported;
+          ASN_SEQUENCE_ADD(&ries.list, a3);
+          *responseOut = EncodePdu(rpdu);
+        }
+      }
     } else if (im->procedureCode == kProcErrorIndication) {
       Log("ErrorIndication received");
       handled = false;
@@ -744,6 +857,37 @@ std::vector<uint8_t> BuildRicSubscriptionDeleteRequestPdu(
   ie2->value.choice.RANfunctionID = ranFunctionId;
   ASN_SEQUENCE_ADD(&ies.list, ie2);
 
+  return EncodePdu(pdu);
+}
+
+std::vector<uint8_t> BuildRicControlRequestPdu(long ricRequestorId,
+    long ricInstanceId, long ranFunctionId, int ueId, long minPrb,
+    long maxPrb, long dedicatedPrb) {
+  auto *pdu = NewInitiating(kProcRicControl, kCritReject);
+  auto &value = pdu->choice.initiatingMessage->value;
+  value.present = InitiatingMessage__value_PR_RICcontrolRequest;
+  auto &ies = value.choice.RICcontrolRequest.protocolIEs;
+  auto *ie1 = NewIe<RICcontrolRequest_IEs_t>(kIeRicRequestId, kCritReject);
+  ie1->value.present = RICcontrolRequest_IEs__value_PR_RICrequestID;
+  ie1->value.choice.RICrequestID.ricRequestorID = ricRequestorId;
+  ie1->value.choice.RICrequestID.ricInstanceID = ricInstanceId;
+  ASN_SEQUENCE_ADD(&ies.list, ie1);
+  auto *ie2 = NewIe<RICcontrolRequest_IEs_t>(kIeRanFunctionId, kCritReject);
+  ie2->value.present = RICcontrolRequest_IEs__value_PR_RANfunctionID;
+  ie2->value.choice.RANfunctionID = ranFunctionId;
+  ASN_SEQUENCE_ADD(&ies.list, ie2);
+  auto *ie3 = NewIe<RICcontrolRequest_IEs_t>(kIeRicControlHeader, kCritReject);
+  ie3->value.present = RICcontrolRequest_IEs__value_PR_RICcontrolHeader;
+  SetOctetString(&ie3->value.choice.RICcontrolHeader, rc::EncodeControlHeader(ueId, 2, 6));
+  ASN_SEQUENCE_ADD(&ies.list, ie3);
+  auto *ie4 = NewIe<RICcontrolRequest_IEs_t>(kIeRicControlMessage, kCritReject);
+  ie4->value.present = RICcontrolRequest_IEs__value_PR_RICcontrolMessage;
+  SetOctetString(&ie4->value.choice.RICcontrolMessage, rc::EncodeControlMessage(minPrb, maxPrb, dedicatedPrb));
+  ASN_SEQUENCE_ADD(&ies.list, ie4);
+  auto *ie5 = NewIe<RICcontrolRequest_IEs_t>(kIeRicControlAckRequest, kCritReject);
+  ie5->value.present = RICcontrolRequest_IEs__value_PR_RICcontrolAckRequest;
+  ie5->value.choice.RICcontrolAckRequest = RICcontrolAckRequest_ack;
+  ASN_SEQUENCE_ADD(&ies.list, ie5);
   return EncodePdu(pdu);
 }
 

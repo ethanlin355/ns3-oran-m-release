@@ -9,7 +9,7 @@ endif()
 build_lib(
   LIBNAME oran-interface
   SOURCE_FILES model/oran-interface.cc
-  HEADER_FILES model/e2node.h model/kpm_aper.h
+  HEADER_FILES model/e2node.h model/kpm_aper.h model/rc_aper.h
   LIBRARIES_TO_LINK
     ${libcore}
     ${E2NODE_DIR}/libe2node.a
