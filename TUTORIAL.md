@@ -142,6 +142,11 @@ python3 plot_scenario_zero.py
 Writes `results/scenario-zero-kpi.png`: RSRP/RSRQ/SINR/CQI/MCS per UE
 over sim time, plus UE tracks with gNB/LTE positions.
 
+Example result (Scenario Zero run on Ubuntu, 2026-12-24; 19 reports,
+12 UEs, RSRP -97.7..-62.6 dBm, SINR 23.5..58.7 dB, CQI 14-15):
+
+![Scenario Zero example results](docs/scenario-zero-kpi.svg)
+
 ## 9. Knobs
 
 Scenario flags (pass to the binary, or edit the run scripts):
