@@ -107,3 +107,9 @@ asn1tools-valid and decoded by the xApp.
 - RSRP/RSRQ are derived (above), bandwidth is configured carrier BW.
 - Reporting period is simulation time; indications arrive as fast as
   the simulator runs.
+
+## License
+
+Original work in this repo: [Apache-2.0](LICENSE). Vendored
+third-party components (notably `ric/`, AGPL-3.0) keep their own
+licenses — see [NOTICE](NOTICE).

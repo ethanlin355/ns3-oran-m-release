@@ -1,0 +1,22 @@
+ns3-oran-m-release
+Copyright 2026 Ethan Lin (ethanlin355)
+
+The original work in this repository (xApp, ns3-mmWave overlay,
+e2node glue code, SCTP shim, scripts and documentation) is
+licensed under the Apache License, Version 2.0. See LICENSE.
+
+Third-party components retain their own licenses:
+
+- ric/ is vendored from the srsRAN O-RAN SC RIC stack
+  (Software Radio Systems Limited) under the GNU Affero General
+  Public License v3.0; see ric/LICENSE and ric/COPYRIGHT.
+  RIC configuration files and Dockerfiles within it are
+  Copyright AT&T Intellectual Property / Nokia, Apache-2.0.
+  E2SM ASN.1 files are Copyright O-RAN ALLIANCE e.V. under the
+  O-RAN Adopter License Agreement.
+- e2node/generated-e2ap/ and e2node/generated-kpm/ contain
+  asn1c-generated code and runtime headers under BSD-style
+  terms; see the notices in those files.
+- ns-3 and ns3-mmWave are not included in this repository;
+  they are cloned at setup time and remain under their own
+  licenses (GPL-2.0 for ns-3).
