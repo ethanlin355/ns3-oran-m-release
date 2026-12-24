@@ -1,0 +1,130 @@
+mkdir -p ../pcap
+./run_test.sh ../pcap/shim-echo.pcap
+== live capture check (expected to fail without CAP_NET_RAW) ==
+and then restarting Wireshark.
+0 packets captured
+== starting echo server (LD_PRELOAD shim, pcap tap on server) ==
+== running echo client (LD_PRELOAD shim) ==
+--- server log ---
+[sctp-shim] loaded (disabled=0)
+[sctp-shim] loaded (disabled=0)
+[sctp-shim] socket(family=10 type=1 SCTP) -> shim fd 3
+[sctp-shim] usrsctp_init(udp_port=36421)
+[sctp-shim] created usrsctp socket family=10 type=1 local_udp=36421
+[sctp-shim] bind fd 3 port 36421 ok (local UDP 36421)
+server: sctp_opt_info PEER_ADDR_PARAMS hbinterval=30000 size=156
+server: sctp_opt_info ASSOCINFO asocmaxrxt=10 size=20
+server: listening SCTP 36421 (fd 3)
+[sctp-shim] pcap tap -> ../pcap/shim-echo.pcap
+[sctp-shim] accept -> fd 8 peer family=2 port=36422
+server: accepted fd 8 from 127.0.0.1:36422
+[sctp-shim] swallowing unsubscribed notification type=1 eof=0
+[sctp-shim] udp batch: connect fd 5 dst_port 36422 failed errno=1 (dropping)
+[sctp-shim] udp batch: connect fd 4 dst_port 36422 failed errno=1 (dropping)
+server: recv 17 bytes stream=1 ppid=70 assoc=3 flags=0x80 data="hello-e2ap-ppid70"
+server: SCTP_STATUS state=4 assoc=3 instrms=2 outstrms=2
+server: echoed 17 bytes
+server: recv 15 bytes stream=0 ppid=0 assoc=3 flags=0x80 data="plain-send-recv"
+server: SCTP_STATUS state=4 assoc=3 instrms=2 outstrms=2
+server: echoed 15 bytes
+server: done, echoed 2 messages
+--- client log ---
+[sctp-shim] loaded (disabled=0)
+[sctp-shim] loaded (disabled=0)
+[sctp-shim] socket(family=10 type=1 SCTP) -> shim fd 3
+[sctp-shim] usrsctp_init(udp_port=36422)
+[sctp-shim] created usrsctp socket family=10 type=1 local_udp=36422
+[sctp-shim] bind fd 3 port 36422 ok (local UDP 36422)
+client: connecting SCTP 127.0.0.1:36421 from source port 36422
+[sctp-shim] remote UDP encaps port=36421 r=0 errno=0
+[sctp-shim] connect fd 3 -> port 36421 (local UDP 36422, nonblock=0)
+client: connected
+[sctp-shim] swallowing unsubscribed notification type=1 eof=0
+[sctp-shim] udp batch: connect fd 5 dst_port 36421 failed errno=1 (dropping)
+[sctp-shim] udp batch: connect fd 4 dst_port 36421 failed errno=1 (dropping)
+client: sctp_sendmsg 17 bytes ppid=70 stream=1
+client: sctp_recvmsg 17 bytes stream=1 ppid=70 assoc=3 flags=0x80 data="hello-e2ap-ppid70"
+client: plain recv 15 bytes data="plain-send-recv"
+client: OK
+server_rc=0 client_rc=0
+== tshark dissection of ../pcap/shim-echo.pcap ==
+    1   0.000000    127.0.0.1 → 127.0.0.1    SCTP 210 INIT 
+    2   0.002737    127.0.0.1 → 127.0.0.1    SCTP 642 INIT_ACK 
+    3   0.005217    127.0.0.1 → 127.0.0.1    SCTP 494 COOKIE_ECHO 
+    4   0.007776    127.0.0.1 → 127.0.0.1    SCTP 58 COOKIE_ACK 
+    5   0.007850          ::1 → ::1          SCTP 118 HEARTBEAT 
+    6   0.011405          ::1 → ::1          SCTP 118 HEARTBEAT 
+    7   0.011521          ::1 → ::1          SCTP 118 HEARTBEAT_ACK 
+    8   0.013599          ::1 → ::1          SCTP 118 HEARTBEAT_ACK 
+    9   1.016374          ::1 → ::1          E2AP 110 [UNKNOWN PER: unknown extension root index in choice][Malformed Packet]
+   10   1.018572          ::1 → ::1          SCTP 90 SACK (Ack=0, Arwnd=1048303) 
+   11   1.018618    127.0.0.1 → 127.0.0.1    E2AP 90 [UNKNOWN PER: unknown extension root index in choice][Malformed Packet]
+   12   1.020923    127.0.0.1 → 127.0.0.1    SCTP 70 SACK (Ack=0, Arwnd=1048303) 
+   13   1.021002    127.0.0.1 → 127.0.0.1    X2AP 86 [UNKNOWN PER: unknown extension root index in choice][Malformed Packet]
+   14   1.023221    127.0.0.1 → 127.0.0.1    X2AP 102 [UNKNOWN PER: unknown extension root index in choice][Malformed Packet]
+   15   1.025519    127.0.0.1 → 127.0.0.1    SCTP 62 SHUTDOWN 
+   16   1.027691    127.0.0.1 → 127.0.0.1    SCTP 66 SHUTDOWN SHUTDOWN_ACK 
+   17   1.030047    127.0.0.1 → 127.0.0.1    SCTP 58 SHUTDOWN_COMPLETE 
+== SCTP DATA chunks (PPID) ==
+9		36422		36421	36422	36421	70	0x0001
+11	127.0.0.1	36421	127.0.0.1	36422	36421	36422	70	0x0001
+13	127.0.0.1	36422	127.0.0.1	36421	36422	36421	0	0x0000
+14	127.0.0.1	36421	127.0.0.1	36422	36421	36422	0	0x0000
+PPID 70 DATA chunk confirmed in pcap
+== extra: nonblock/no-bind client, 100KB, 2 sequential clients ==
+extra-client-nobind: connect r=-1 errno=Operation now in progress
+extra-client-nobind: epoll events=0x4 SO_ERROR=0
+extra-client-nobind: sent chunk 100000 total 100000
+extra-client-nobind: recv chunk 72240 stream=1 ppid=70
+extra-client-nobind: recv chunk 1204 stream=1 ppid=70
+extra-client-nobind: recv chunk 1204 stream=1 ppid=70
+extra-client-nobind: recv chunk 1204 stream=1 ppid=70
+extra-client-nobind: recv chunk 7224 stream=1 ppid=70
+extra-client-nobind: recv chunk 1204 stream=1 ppid=70
+extra-client-nobind: recv chunk 2408 stream=1 ppid=70
+extra-client-nobind: recv chunk 2408 stream=1 ppid=70
+extra-client-nobind: recv chunk 1204 stream=1 ppid=70
+extra-client-nobind: recv chunk 1204 stream=1 ppid=70
+extra-client-nobind: recv chunk 7224 stream=1 ppid=70
+extra-client-nobind: recv chunk 1204 stream=1 ppid=70
+extra-client-nobind: recv chunk 68 stream=1 ppid=70
+extra-client-nobind: 100000 bytes verified OK
+extra-client-plain: echo "second-client" ppid=70
+extra-server: listening 36421
+extra-server: accepted peer fd 7 (#1)
+extra-server: echo 75852 bytes stream=1 ppid=70
+extra-server: echo 7224 bytes stream=1 ppid=70
+extra-server: echo 1204 bytes stream=1 ppid=70
+extra-server: echo 2408 bytes stream=1 ppid=70
+extra-server: echo 2408 bytes stream=1 ppid=70
+extra-server: echo 1204 bytes stream=1 ppid=70
+extra-server: echo 1204 bytes stream=1 ppid=70
+extra-server: echo 7224 bytes stream=1 ppid=70
+extra-server: echo 1204 bytes stream=1 ppid=70
+extra-server: echo 68 bytes stream=1 ppid=70
+extra-server: peer fd 7 EOF
+extra-server: accepted peer fd 7 (#2)
+extra-server: echo 13 bytes stream=0 ppid=70
+extra-server: peer fd 7 EOF
+extra-server: done peers_seen=2
+extra: server_rc=0 client1_rc=0 client2_rc=0
+== extra: explicit UDP ports (RFC6951-style 9899/9900) ==
+client: connecting SCTP 127.0.0.1:36421 from source port 36422
+client: connected
+client: sctp_sendmsg 17 bytes ppid=70 stream=1
+client: sctp_recvmsg 17 bytes stream=1 ppid=70 assoc=3 flags=0x80 data="hello-e2ap-ppid70"
+client: plain recv 15 bytes data="plain-send-recv"
+client: OK
+server: sctp_opt_info PEER_ADDR_PARAMS hbinterval=30000 size=156
+server: sctp_opt_info ASSOCINFO asocmaxrxt=10 size=20
+server: listening SCTP 36421 (fd 3)
+server: accepted fd 7 from 127.0.0.1:36422
+server: recv 17 bytes stream=1 ppid=70 assoc=3 flags=0x80 data="hello-e2ap-ppid70"
+server: SCTP_STATUS state=4 assoc=3 instrms=2 outstrms=2
+server: echoed 17 bytes
+server: recv 15 bytes stream=0 ppid=0 assoc=3 flags=0x80 data="plain-send-recv"
+server: SCTP_STATUS state=4 assoc=3 instrms=2 outstrms=2
+server: echoed 15 bytes
+server: done, echoed 2 messages
+env-ports: server_rc=0 client_rc=0
+ECHO TEST PASSED

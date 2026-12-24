@@ -1,0 +1,9 @@
+*.so
+*.a
+*.o
+*.pcap
+__pycache__/
+ns3-mmwave/
+containers-storage*/
+logs/
+ric/xApps/python/results/

@@ -1,0 +1,183 @@
+# O-RAN SC Near-RT RIC m-release, host-networking variant for the Muse VM.
+#
+# Why: this VM cannot create container network namespaces (setns -> EPERM,
+# no CAP_NET_ADMIN, no /dev/fuse for fuse-overlayfs), so bridge networking
+# with static 10.0.2.0/24 IPs (docker-compose.yml) cannot run here. Host
+# networking works with rootful Podman + vfs storage + keyring=false.
+# All services share 127.0.0.1 and are distinguished by port:
+#   dbaas 6379 | rtmgr_sim 12020 | submgr RMR 4560, REST 8080/8088
+#   e2mgr HTTP 3800, RMR 3801 | e2term RMR 38000, SCTP 36421 (shim)
+#   python_xapp_runner xApp RMR 4562 (kpm_mon default), HTTP cb 8090
+# Configs: ric/configs-hostnet/ (127.0.0.1 variants of ric/configs/).
+# See README.md for up/down/status commands.
+version: '3.9'
+
+services:
+  dbaas:
+    container_name: ric_dbaas
+    hostname: dbaas
+    image: nexus3.o-ran-sc.org:10002/o-ran-sc/ric-plt-dbaas:${DBAAS_VER}
+    # Bypass docker-entrypoint.sh: its su-exec step spins at 90% CPU in this VM.
+    entrypoint: ["redis-server"]
+    command: --bind 127.0.0.1 127.0.0.12 --protected-mode yes --loadmodule /usr/local/libexec/redismodule/libredismodule.so
+    network_mode: host
+
+  rtmgr_sim:
+    container_name: ric_rtmgr_sim
+    hostname: rtmgr_sim
+    image: rtmgr_sim:${SC_RIC_VERSION}
+    build:
+      context: ./ric/images/rtmgr_sim
+      dockerfile: ./Dockerfile
+      args:
+        SC_RIC_VERSION: ${SC_RIC_VERSION}
+    env_file:
+      - .env
+    environment:
+      - CONTAINER_NAME=ric_${RTMGR_SIM_NAME}
+      - HOST_NAME=ric_${RTMGR_SIM_NAME}_host
+      - POD_NAME=${RTMGR_SIM_NAME}_pod
+      - SERVICE_NAME=ric_${RTMGR_SIM_NAME}_service
+      - CFGFILE=/cfg/rtmgr-config.yaml
+      - RMR_SEED_RT=/opt/config/uta-rtg.rt
+      - RMR_SRC_ID=127.0.0.15
+      - RMR_CTL_PORT=14565
+      - RMR_RTG_SVC=
+    volumes:
+      - type: bind
+        source: ./ric/configs-hostnet/rtmgr.yaml
+        target: /opt/rmsimulator/resources/configuration.yaml
+      - type: bind
+        source: ./ric/configs-hostnet/routes.rtg
+        target: /opt/config/uta-rtg.rt
+    network_mode: host
+
+  submgr:
+    container_name: ric_submgr
+    hostname: submgr
+    image: nexus3.o-ran-sc.org:10002/o-ran-sc/ric-plt-submgr:${SUBMGR_VER}
+    depends_on:
+      - dbaas
+    env_file:
+      - .env
+    environment:
+      - CONTAINER_NAME=ric_${SUBMGR_NAME}
+      - HOST_NAME=ric_${SUBMGR_NAME}_host
+      - POD_NAME=${SUBMGR_NAME}_pod
+      - SERVICE_NAME=ric_${SUBMGR_NAME}_service
+      - CFG_FILE=/opt/config/submgr-config.yaml
+      - RMR_SEED_RT=/opt/config/submgr-uta-rtg.rt
+      - RMR_SRC_ID=127.0.0.13
+      - RMR_CTL_PORT=14563
+      - RMR_RTG_SVC=
+      - DBAAS_SERVICE_HOST=127.0.0.12
+      - DBAAS_SERVICE_PORT=6379
+      - DBAAS_PORT_6379_TCP_ADDR=127.0.0.12
+      - DBAAS_PORT_6379_TCP_PORT=6379
+    # No command override: m image ENTRYPOINT is ["/submgr"], config via CFG_FILE.
+    # REST on 127.0.0.1:8080 (debug) and 127.0.0.1:8088 (subscriptions).
+    volumes:
+      - type: bind
+        source: ./ric/configs-hostnet/submgr.yaml
+        target: /opt/config/submgr-config.yaml
+      - type: bind
+        source: ./ric/configs-hostnet/routes.rtg
+        target: /opt/config/submgr-uta-rtg.rt
+    network_mode: host
+
+  e2term:
+    container_name: ric_e2term
+    hostname: localhost
+    image: nexus3.o-ran-sc.org:10002/o-ran-sc/ric-plt-e2:${E2TERM_VER}
+    # Kernel has no SCTP: do not start until the usrsctp shim is injected
+    # via docker-compose.shim.yml (LD_PRELOAD). Then E2AP/SCTP listens on
+    # 127.0.0.1:36421 (usrsctp UDP encapsulation, see shim docs).
+    env_file:
+      - .env
+    environment:
+      - CONTAINER_NAME=ric_${E2TERM_NAME}
+      - HOST_NAME=ric_${E2TERM_NAME}_host
+      - POD_NAME=${E2TERM_NAME}_pod
+      - SERVICE_NAME=ric_${E2TERM_NAME}_service
+      - print=1
+      - RMR_SEED_RT=/opt/e2/dockerRouter.txt
+      - RMR_SRC_ID=127.0.0.10
+      - RMR_CTL_PORT=14561
+      - RMR_RTG_SVC=
+      # Shim injection (docker-compose.shim.yml sets these):
+      # - LD_PRELOAD=/opt/sctp-shim/libsctp_shim.so
+      # - LD_LIBRARY_PATH=/opt/sctp-shim:/usr/local/lib
+    command: ./e2 -p config -f config.conf
+    volumes:
+      - type: bind
+        source: ./ric/configs-hostnet/e2term.conf
+        target: /opt/e2/config/config.conf
+      - type: bind
+        source: ./ric/configs-hostnet/routes.rtg
+        target: /opt/e2/dockerRouter.txt
+      # Shim mounts (docker-compose.shim.yml adds these):
+      # - ../sctp-shim/libsctp_shim.so:/opt/sctp-shim/libsctp_shim.so:ro
+      # - /usr/lib/x86_64-linux-gnu/libusrsctp.so.2.0.0:/opt/sctp-shim/libusrsctp.so.2:ro
+    network_mode: host
+
+  e2mgr:
+    container_name: ric_e2mgr
+    hostname: e2mgr
+    image: nexus3.o-ran-sc.org:10002/o-ran-sc/ric-plt-e2mgr:${E2MGR_VER}
+    env_file:
+      - .env
+    environment:
+      - CONTAINER_NAME=ric_${E2MGR_NAME}
+      - HOST_NAME=ric_${E2MGR_NAME}_host
+      - POD_NAME=${E2MGR_NAME}_pod
+      - SERVICE_NAME=ric_${E2MGR_NAME}_service
+      - RMR_SEED_RT=/opt/E2Manager/router.txt
+      - RMR_SRC_ID=127.0.0.11
+      - RMR_CTL_PORT=14562
+      - RMR_RTG_SVC=
+      - DBAAS_SERVICE_HOST=127.0.0.12
+      - DBAAS_SERVICE_PORT=6379
+      - DBAAS_PORT_6379_TCP_ADDR=127.0.0.12
+      - DBAAS_PORT_6379_TCP_PORT=6379
+    command: ./main -port=3800 -f /opt/E2Manager/resources/configuration.yaml
+    # HTTP API on 127.0.0.1:3800 (host networking).
+    volumes:
+      - type: bind
+        source: ./ric/configs-hostnet/routes.rtg
+        target: /opt/E2Manager/router.txt
+      - type: bind
+        source: ./ric/configs-hostnet/e2mgr.yaml
+        target: /opt/E2Manager/resources/configuration.yaml
+    network_mode: host
+
+  python_xapp_runner:
+    container_name: python_xapp_runner
+    hostname: python_xapp_runner
+    image: python_xapp_runner:${SC_RIC_VERSION}
+    build:
+      context: ./ric/images/ric-plt-xapp-frame-py
+      dockerfile: ./Dockerfile
+      args:
+        SC_RIC_VERSION: ${SC_RIC_VERSION}
+    env_file:
+      - .env
+    environment:
+      - PYTHONUNBUFFERED=0
+      - PROTOCOL_BUFFERS_PYTHON_IMPLEMENTATION=python
+      - RMR_SEED_RT=/opt/ric/config/uta-rtg.rt
+      - RMR_SRC_ID=127.0.0.20
+      - RMR_CTL_PORT=14564
+      - RMR_RTG_SVC=
+      - XAPP_IP=127.0.0.20
+      - SUB_MGR_URI=http://127.0.0.13:8088/ric/v1
+    stdin_open: true
+    tty: true
+    entrypoint: [/bin/bash]
+    volumes:
+      - type: bind
+        source: ./ric/configs-hostnet/routes.rtg
+        target: /opt/ric/config/uta-rtg.rt
+      - type: bind
+        source: ./xApps/python
+        target: /opt/xApps
+    network_mode: host

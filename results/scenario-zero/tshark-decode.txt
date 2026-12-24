@@ -1,0 +1,23 @@
+9	1	E2setupRequest
+13	1	E2setupResponse
+25	8	RICsubscriptionRequest
+27	8	SACK (Ack=1, Arwnd=106496) , RICsubscriptionResponse
+37	5	RICindication[Dissector bug, protocol E2AP: ./epan/asn1.c:232: failed assertion "lenE < len - 1"]
+59	5	RICindication[Dissector bug, protocol E2AP: ./epan/asn1.c:232: failed assertion "lenE < len - 1"]
+81	5	RICindication[Dissector bug, protocol E2AP: ./epan/asn1.c:232: failed assertion "lenE < len - 1"]
+103	5	RICindication[Dissector bug, protocol E2AP: ./epan/asn1.c:232: failed assertion "lenE < len - 1"]
+125	5	RICindication[Dissector bug, protocol E2AP: ./epan/asn1.c:232: failed assertion "lenE < len - 1"]
+147	5	RICindication[Dissector bug, protocol E2AP: ./epan/asn1.c:232: failed assertion "lenE < len - 1"]
+169	5	RICindication[Dissector bug, protocol E2AP: ./epan/asn1.c:232: failed assertion "lenE < len - 1"]
+191	5	RICindication[Dissector bug, protocol E2AP: ./epan/asn1.c:232: failed assertion "lenE < len - 1"]
+213	5	RICindication[Dissector bug, protocol E2AP: ./epan/asn1.c:232: failed assertion "lenE < len - 1"]
+235	5	RICindication[Dissector bug, protocol E2AP: ./epan/asn1.c:232: failed assertion "lenE < len - 1"]
+257	5	RICindication[Dissector bug, protocol E2AP: ./epan/asn1.c:232: failed assertion "lenE < len - 1"]
+279	5	RICindication[Dissector bug, protocol E2AP: ./epan/asn1.c:232: failed assertion "lenE < len - 1"]
+301	5	RICindication[Dissector bug, protocol E2AP: ./epan/asn1.c:232: failed assertion "lenE < len - 1"]
+323	5	RICindication[Dissector bug, protocol E2AP: ./epan/asn1.c:232: failed assertion "lenE < len - 1"]
+345	5	RICindication[Dissector bug, protocol E2AP: ./epan/asn1.c:232: failed assertion "lenE < len - 1"]
+367	5	RICindication[Dissector bug, protocol E2AP: ./epan/asn1.c:232: failed assertion "lenE < len - 1"]
+389	5	RICindication[Dissector bug, protocol E2AP: ./epan/asn1.c:232: failed assertion "lenE < len - 1"]
+411	5	RICindication[Dissector bug, protocol E2AP: ./epan/asn1.c:232: failed assertion "lenE < len - 1"]
+433	5	RICindication[Dissector bug, protocol E2AP: ./epan/asn1.c:232: failed assertion "lenE < len - 1"]
