@@ -1,5 +1,7 @@
 # RIC KPI Monitor: m-release RIC + ns3-mmWave v8.0 over E2AP v2 / E2SM-KPM v3
 
+Step-by-step deployment: [TUTORIAL.md](TUTORIAL.md).
+
 Replaces the outdated Bronze-era ns-O-RAN tutorial stack
 (https://openrangym.com/tutorials/ns-o-ran) with the newest stable
 components that actually interoperate:
