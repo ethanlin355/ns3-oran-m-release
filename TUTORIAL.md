@@ -167,6 +167,87 @@ the configured carrier (139 RB x 12 x 60 kHz = 100.08 MHz), not
 allocated PRBs. High SINR / CQI 15 / RSRQ ~-10.79 dB is the
 noise-limited LOS model, not a bug.
 
+## 10. Onboarding an xApp
+
+### How onboarding works in this stack
+
+A full OSC Near-RT RIC onboards xApps through **appmgr** (Helm chart
++ xApp descriptor, then routing rules are pushed by rtmgr). This
+minimal Compose subset deliberately has **no appmgr and no real
+rtmgr**, so onboarding here is the three things appmgr/rtmgr would
+normally arrange for you, done statically:
+
+1. **Identity / endpoint**: the xApp runs in the
+   `python_xapp_runner` container at bridge IP `10.0.2.20`, RMR port
+   `4560`, HTTP callback port `8090`. `lib/xAppBase.py` reads
+   `XAPP_IP` and `SUB_MGR_URI` from the environment (defaults
+   `10.0.2.20` and `http://10.0.2.13:8088/ric/v1`).
+2. **Routing**: `ric/ric/configs/routes.rtg` is the static seed route
+   table every service loads at startup. It already routes
+   RIC_INDICATION (RMR mtype 12050) and RIC_CONTROL_ACK/FAILURE
+   (12041/12042) to the xApp endpoint. A new xApp on a different
+   IP/port needs its own route lines here, then a restart of the
+   services that must send to it (e2term, submgr).
+3. **Subscription**: the xApp POSTs a subscription to submgr's REST
+   API (`SUB_MGR_URI` + `/subscriptions`) naming the E2 node `meid`
+   (e.g. `gnb_001_001_0000019b`), RAN function ID, report style and
+   measurements. Submgr answers asynchronously on the xApp's HTTP
+   callback (`:8090/ric/v1/subscriptions/response`) with the
+   SubscriptionId -> E2EventInstanceId mapping; indications then
+   arrive over RMR mtype 12050 and are matched by that ID.
+
+There is no registration handshake to fail: if routing, endpoint and
+subscription are right, indications flow. That is also the debugging
+checklist below.
+
+### Onboard the KPI monitor xApp (already in the repo)
+
+Nothing to install: `ric/xApps/python/kpimon_xapp.py` is mounted into
+the runner container. The run scripts start it for you. Manually:
+
+```bash
+cd ric
+docker compose exec -T python_xapp_runner   python3 /opt/xApps/kpimon_xapp.py --rmr_port 4560 \
+    --ue_ids 1,2,3 \
+    --submgr_debug_url http://10.0.2.13:8080 \
+    --out_dir /opt/xApps/results
+```
+
+Order matters: start the E2 node (scenario) first and wait for E2
+Setup, then start the xApp. Subscribing against a stale RNIB node
+succeeds but yields zero indications.
+
+### Onboard your own xApp
+
+1. Copy `ric/xApps/python/kpimon_xapp.py` (or `simple_mon_xapp.py`)
+   as a starting point. Subclass `xAppBase`, implement the indication
+   callback, and build your subscription with the packers in
+   `ric/xApps/python/lib/` (`e2sm_kpm_module.py` for KPM styles
+   1-5, RC/CCC modules for control).
+2. Pick RAN function ID and report style that the E2 node actually
+   advertised in E2 Setup (here: function 2, KPM Style 5; check with
+   `curl http://127.0.0.1:3800/v1/nodeb/gnb_001_001_0000019b`).
+   Style 5 needs >=2 UE IDs in the subscription.
+3. Run it in the runner container (same endpoint/routing as above),
+   or give it its own container/IP/port and add matching lines to
+   `ric/ric/configs/routes.rtg`, then restart e2term/submgr so they
+   pick up the new routes.
+4. Verify onboarding in order:
+   - xApp log: subscription accepted + SubscriptionId mapping.
+   - `curl http://127.0.0.1:8080/ric/v1/get_all_e2nodes` lists your node.
+   - Indications arrive (log lines / your callback fires).
+   - Wireshark: RICsubscriptionRequest/Response then RICindication
+     (section 7).
+
+### Moving to a full RIC later
+
+On a full Kubernetes m-release RIC, replace the static steps with
+real onboarding: package the xApp as a Helm chart with an xApp
+descriptor (name, version, RMR ports, subscription/control
+capabilities), onboard via appmgr's onboarding API, deploy, and let
+rtmgr distribute routes. The xApp code and subscription payloads in
+this repo carry over; only identity, routing and deployment change.
+
 ## Troubleshooting
 
 - **E2 Setup connects but never registers**: the setup request must
